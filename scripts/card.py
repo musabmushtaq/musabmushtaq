@@ -90,32 +90,19 @@ def smooth(p):
     return path, spots
 
 
-def creature(spots, size):
+def dot(spots):
+    """A small lit dot that travels along the line and back."""
     T = 48
-    def anim(attr, times, vals, kind="animate", mode="linear", extra=""):
-        return '<%s attributeName="%s" %s dur="%ds" repeatCount="indefinite" calcMode="%s" keyTimes="%s" values="%s"/>' % (
-            kind, attr, extra, T, mode, ";".join("%.4f" % (t / T) for t in times), ";".join(map(str, vals)))
     n = len(spots) - 1
     times = [0] + [2 + 26 * i / n for i in range(n + 1)] + [34 + 12 * i / n for i in range(n + 1)] + [T]
     way = [spots[0]] + spots + spots[::-1] + [spots[0]]
-    walk = anim("transform", times, ["%.1f %.1f" % q for q in way], "animateTransform", extra='type="translate"')
-    look = anim("transform", [0, 2, 28, 29.5, 31.5, 34, 46], ["0 .6", "2 0", "0 2.2", "-2 0", "0 .6", "-2 0", "0 .6"],
-                "animateTransform", "discrete", 'type="translate"')
-    bt, bv = [0], [4.6]
-    for t in (1.2, 6.1, 11.4, 16.2, 22.7, 28.6, 28.9, 32.8, 38.3, 43.5):
-        bt += [t, t + .08, t + .18]
-        bv += [4.6, .3, 4.6]
-    bt.append(T); bv.append(4.6)
-    blink = anim("ry", bt, bv)
-    pupils = anim("opacity", bt, [1 if v > 1 else 0 for v in bv], mode="discrete")
+    walk = '<animateTransform attributeName="transform" type="translate" dur="%ds" repeatCount="indefinite" keyTimes="%s" values="%s"/>' % (
+        T, ";".join("%.4f" % (t / T) for t in times), ";".join("%.1f %.1f" % q for q in way))
     end = "%.1f %.1f" % spots[-1]
-    glow = '<g transform="translate(%s)">%s<circle r="150" fill="url(#g)"/></g>' % (end, walk)
-    body = (
-        '<g transform="translate(%s)">%s<g transform="translate(0 %.1f) scale(%.2f)">'
-        '<path d="M-10 3V-4L-8.6-11.2-3.6-8.6H3.6L8.6-11.2 10-4V3A7 7 0 0 1 3 10H-3A7 7 0 0 1 -10 3Z" fill="#050505" stroke="#E8304E" stroke-width="1.4" stroke-linejoin="round"/>'
-        '<ellipse cx="-4.4" cy=".4" rx="4.3" ry="4.6" fill="#F4F1F1">%s</ellipse><ellipse cx="4.4" cy=".4" rx="4.3" ry="4.6" fill="#F4F1F1">%s</ellipse>'
-        '<g>%s<g>%s<circle cx="-4.4" cy=".4" r="2.1" fill="#0A0A0B"/><circle cx="4.4" cy=".4" r="2.1" fill="#0A0A0B"/></g></g></g></g>'
-        % (end, walk, -11.2 * size, size, blink, blink, look, pupils))
+    glow = '<g transform="translate(%s)">%s<circle r="130" fill="url(#g)"/></g>' % (end, walk)
+    body = ('<g transform="translate(%s)">%s<circle r="13" fill="#E8304E" opacity=".28">'
+            '<animate attributeName="r" values="11;16;11" dur="2.6s" repeatCount="indefinite"/></circle>'
+            '<circle r="6.5" fill="#FFE8EB"/></g>' % (end, walk))
     return glow, body
 
 
@@ -153,7 +140,7 @@ def draw(data, small=False):
     gx = lambda i: PAD + IN * i / (len(weeks) - 1)
     gy = lambda v: base - (base - high) * v / peak
     line, spots = smooth([(gx(i), gy(v)) for i, v in enumerate(weeks)])
-    glow, body = creature([(min(max(x, PAD + 12), W - PAD - 12), y) for x, y in spots], 1.3)
+    glow, body = dot(spots)
     rule = "".join('<path d="M%d %.1fH%d" stroke="%s"/>' % (PAD, y, W - PAD, FAINT) for y in (base, (base + high) / 2, high))
     seen = None
     for i in range(0, len(weeks)):
@@ -199,66 +186,64 @@ def draw(data, small=False):
         % (W, H, W, H, alt, high, base, W, H, W, H, W, W, H, graph, "".join(o)))
 
 
-def door(small=False):
-    """The way to the portfolio: the creature peeks out from behind the word, walks over and goes in."""
+def frame(small):
     W, PAD, size = (480, 28, 62) if small else (880, 36, 92)
     GAP, H = 12, 158 if small else 196
     floor = GAP + (104 if small else 136)
+    word, ww = text("Portfolio", PAD - 4, floor, size, WHITE, "big", track=-35)
+    head = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" role="img" aria-label="Portfolio"><defs>'
+            '<clipPath id="c"><rect y="%d" width="%d" height="%d" rx="18"/></clipPath>'
+            '<radialGradient id="g"><stop stop-color="#E8304E" stop-opacity=".62"/><stop offset=".4" stop-color="#A81C36" stop-opacity=".26"/><stop offset="1" stop-color="#6B1426" stop-opacity="0"/></radialGradient>'
+            % (W, GAP + H, W, GAP + H, GAP, W, H))
+    return W, PAD, GAP, H, floor, word, ww, head
+
+
+def door(small=False):
+    """The way to the portfolio: a door with the light on."""
+    W, PAD, GAP, H, floor, word, ww, head = frame(small)
     dw, dh = (58, 82) if small else (76, 108)
     dx = W - PAD - dw / 2 - (6 if small else 24)
-    word, ww = text("Portfolio", PAD - 4, floor, size, WHITE, "big", track=-35)
-    k = 1.5 if small else 2
-    hide, peek, stand = PAD + ww - 26 * k, PAD + ww + 2 * k, dx
-    y = floor - 10.6 * k
-    T = 14
-    def anim(attr, frames, kind="animate", mode="linear", extra=""):
-        return '<%s attributeName="%s" %s dur="%ds" repeatCount="indefinite" calcMode="%s" keyTimes="%s" values="%s"/>' % (
-            kind, attr, extra, T, mode, ";".join("%.4f" % (t / T) for t, _ in frames), ";".join(str(v) for _, v in frames))
-    P = lambda x, up=0: "%.1f %.1f" % (x, y - up)
-    move = anim("transform", [(0, P(hide)), (.8, P(hide)), (1.3, P(peek)), (3, P(peek)), (7, P(stand)), (8.3, P(stand)), (9.5, P(stand, 13 * k / 2)), (T, P(hide))],
-                "animateTransform", extra='type="translate"')
-    shrink = anim("transform", [(0, k), (8.3, k), (9.5, k * .55), (T, k * .55)], "animateTransform", extra='type="scale"')
-    fade = anim("opacity", [(0, 1), (9, 1), (9.6, 0), (T, 0)])
-    hop = anim("transform", [(0, "0 0"), (3, "0 0")] + [(3 + i * .25, "0 %s" % (-1.7 if i % 2 else 0)) for i in range(1, 17)] + [(T, "0 0")],
-               "animateTransform", extra='type="translate"')
-    look = anim("transform", [(0, "2 0"), (1.9, "0 .6"), (2.6, "2 0"), (7, "0 .6"), (8.3, "0 -2")], "animateTransform", "discrete", 'type="translate"')
-    bt = [(0, 4.6)]
-    for t in (2.2, 4.8, 7.4, 7.8):
-        bt += [(t, 4.6), (t + .08, .3), (t + .18, 4.6)]
-    bt.append((T, 4.6))
-    blink = anim("ry", bt)
-    pupils = anim("opacity", [(t, 1 if v > 1 else 0) for t, v in bt], mode="discrete")
-    glow = anim("opacity", [(0, .8), (3, .8), (7, 1), (9.2, 1), (9.7, 1.6), (10.2, .9), (T, .8)]).replace("1.6", "1")
-    flash = anim("opacity", [(0, 0), (9.2, 0), (9.7, .75), (10.8, 0), (T, 0)])
-    L, R, t = dx - dw / 2, dx + dw / 2, floor - dh
+    L, R, t, foot = dx - dw / 2, dx + dw / 2, floor - dh, GAP + H
+    breathe = lambda a, b: '<animate attributeName="opacity" values="%s;%s;%s" keyTimes="0;.5;1" dur="6s" repeatCount="indefinite" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/>' % (a, b, a)
     arch = "M%.1f %.1fV%.1fA%.1f %.1f 0 0 1 %.1f %.1fV%.1fZ" % (L, floor, t + dw / 2, dw / 2, dw / 2, R, t + dw / 2, floor)
-    foot = GAP + H
-    return (
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" role="img" aria-label="Portfolio"><defs>'
-        '<clipPath id="c"><rect y="%d" width="%d" height="%d" rx="18"/></clipPath>'
-        '<radialGradient id="g"><stop stop-color="#E8304E" stop-opacity=".62"/><stop offset=".4" stop-color="#A81C36" stop-opacity=".26"/><stop offset="1" stop-color="#6B1426" stop-opacity="0"/></radialGradient>'
+    return head + (
         '<linearGradient id="d" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#A81C36"/><stop offset=".6" stop-color="#E8304E"/><stop offset="1" stop-color="#FF8093"/></linearGradient>'
         '<linearGradient id="s" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="%d" y2="%d"><stop stop-color="#E8304E" stop-opacity=".75"/><stop offset="1" stop-color="#A81C36" stop-opacity=".05"/></linearGradient>'
         '</defs><g clip-path="url(#c)"><rect y="%d" width="%d" height="%d" fill="#0A0A0B"/>'
-        '<circle cx="%.1f" cy="%.1f" r="%d" fill="url(#g)" opacity=".9">%s</circle>'
-        '<rect y="%d" width="%d" height="%d" fill="#0A0A0B" opacity=".55"/>'
-        '<path d="M%.1f %dH%.1fL%.1f %dH%.1fZ" fill="url(#s)"/>'
-        '<path d="%s" fill="url(#d)"/><path d="%s" fill="#FFD3DA" opacity="0">%s</path>'
-        '<g transform="translate(%s)">%s<g opacity="1">%s<g transform="scale(%.2f)">%s<g>%s'
-        '<path d="M-10 3V-4L-8.6-11.2-3.6-8.6H3.6L8.6-11.2 10-4V3A7 7 0 0 1 3 10H-3A7 7 0 0 1 -10 3Z" fill="#050505" stroke="#E8304E" stroke-width="1.2" stroke-linejoin="round"/>'
-        '<ellipse cx="-4.4" cy=".4" rx="4.3" ry="4.6" fill="#F4F1F1">%s</ellipse><ellipse cx="4.4" cy=".4" rx="4.3" ry="4.6" fill="#F4F1F1">%s</ellipse>'
-        '<g>%s<g>%s<circle cx="-4.4" cy=".4" r="2.1" fill="#0A0A0B"/><circle cx="4.4" cy=".4" r="2.1" fill="#0A0A0B"/></g></g></g></g></g></g>'
-        '%s</g></svg>'
-        % (W, foot, W, foot, GAP, W, H, floor, foot, GAP, W, H,
-           dx, floor - dh * .45, dw * 4, glow, floor, W, foot - floor,
-           L, floor, R, R + dw * .55, foot, L - dw * 1.5,
-           arch, arch, flash, P((peek + stand) / 2), move, fade, k, shrink, hop, blink, blink, look, pupils, word))
+        '<circle cx="%.1f" cy="%.1f" r="%d" fill="url(#g)">%s</circle><rect y="%d" width="%d" height="%d" fill="#0A0A0B" opacity=".55"/>'
+        '<path d="M%.1f %dH%.1fL%.1f %dH%.1fZ" fill="url(#s)">%s</path><path d="%s" fill="url(#d)"/><path d="%s" fill="#FFD3DA" opacity=".25">%s</path>%s</g></svg>'
+        % (floor, foot, GAP, W, H, dx, floor - dh * .45, dw * 4.6, breathe(.45, 1), floor, W, foot - floor,
+           L, floor, R, R + dw * .55, foot, L - dw * 1.5, breathe(.55, 1), arch, arch, breathe(0, .22), word))
+
+
+def bag(small=False):
+    """The way to the portfolio: the bag from the site, with the X-ray light passing over it."""
+    import base64
+    W, PAD, GAP, H, floor, word, ww, head = frame(small)
+    pic = lambda n: "data:image/webp;base64," + base64.b64encode(open(os.path.join(HERE, n + ".webp"), "rb").read()).decode()
+    bw = 146 if small else 236
+    bh = bw * 600 / 472
+    x, y = W - bw - (8 if small else 46), GAP + (16 if small else 14)
+    r = 30 if small else 44
+    cx, cy = x + bw / 2, y + (H * .5)
+    path = [(.02, .30), (.40, -.16), (.36, .22), (-.05, .02), (-.38, .26), (-.30, -.18), (.02, .30)]
+    go = '<animateTransform attributeName="transform" type="translate" dur="18s" repeatCount="indefinite" calcMode="spline" keySplines="%s" values="%s"/>' % (
+        ";".join([".45 0 .55 1"] * 6), ";".join("%.1f %.1f" % (cx + a * bw * .9, cy + b * H * .8) for a, b in path))
+    start = "%.1f %.1f" % (cx + path[0][0] * bw * .9, cy + path[0][1] * H * .8)
+    image = lambda n: '<image href="%s" x="%.1f" y="%.1f" width="%d" height="%.1f"/>' % (pic(n), x, y, bw, bh)
+    return head + (
+        '<clipPath id="l"><circle r="%d" transform="translate(%s)">%s</circle></clipPath>'
+        '<pattern id="q" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M12 0H0V12" fill="none" stroke="#FFE8E0" stroke-opacity=".12"/></pattern>'
+        '</defs><g clip-path="url(#c)"><rect y="%d" width="%d" height="%d" fill="#0A0A0B"/><circle cx="%.1f" cy="%.1f" r="%d" fill="url(#g)" opacity=".7"/>%s%s'
+        '<g clip-path="url(#l)"><rect y="%d" width="%d" height="%d" fill="#B51F3A"/><rect y="%d" width="%d" height="%d" fill="url(#q)"/>%s</g>'
+        '<circle r="%d" fill="none" stroke="#FFE8E0" stroke-width="1.5" transform="translate(%s)">%s</circle></g></svg>'
+        % (r, start, go, GAP, W, H, cx, GAP + H * .6, bw * 1.25, word, image("bag"), GAP, W, H, GAP, W, H, image("bag-inside"), r, start, go))
 
 
 if __name__ == "__main__":
     data = json.load(open(sys.argv[2], encoding="utf-8")) if sys.argv[1] == "--from" else fetch(sys.argv[1])
     os.makedirs(OUT, exist_ok=True)
     for name, svg in (("stats", draw(data)), ("stats-phone", draw(data, True)),
-                      ("portfolio", door()), ("portfolio-phone", door(True))):
+                      ("portfolio", bag()), ("portfolio-phone", bag(True))):
         with open(os.path.join(OUT, name + ".svg"), "w", encoding="utf-8", newline="\n") as f:
             f.write(svg)
